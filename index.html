@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Engine Pro | Neon Administration</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Plus+Jakarta+Sans:wght@300;400;600&display=swap');
+        
+        :root { 
+            --neon-blue: #00f2ff; --neon-purple: #bc13fe; --neon-green: #39ff14;
+            --dark-bg: #050505; --card-bg: rgba(20, 20, 25, 0.8); --border: rgba(0, 242, 255, 0.3);
+        }
+
+        body { font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; background: var(--dark-bg); color: #fff; overflow-x: hidden; padding-bottom: 70px; }
+        
+        /* Efecto Neon General */
+        .neon-text { text-shadow: 0 0 10px var(--neon-blue); font-family: 'Orbitron', sans-serif; }
+        .neon-border { border: 1px solid var(--neon-blue); box-shadow: 0 0 15px rgba(0, 242, 255, 0.2); }
+
+        /* Loader */
+        #loader-screen { position: fixed; inset: 0; z-index: 9000; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .loader-bar { width: 250px; height: 4px; background: #111; border-radius: 10px; margin-top: 20px; position: relative; overflow: hidden; }
+        .loader-fill { position: absolute; height: 100%; background: var(--neon-blue); box-shadow: 0 0 15px var(--neon-blue); width: 0%; transition: 0.1s; }
+
+        /* Layout Base (PC) */
+        .sidebar { width: 270px; background: #0a0a0c; position: fixed; height: 100vh; border-right: 1px solid var(--border); z-index: 100; transition: transform 0.3s ease; }
+        .main-content { margin-left: 270px; padding: 25px; min-height: 100vh; box-sizing: border-box; background: radial-gradient(circle at top right, #0d1117, #050505); }
+
+        .glass-card { background: var(--card-bg); padding: 20px; border-radius: 15px; border: 1px solid var(--border); margin-bottom: 20px; backdrop-filter: blur(10px); }
+        
+        /* Inputs Estilizados */
+        .input-group { margin-bottom: 15px; }
+        .input-group label { display: block; font-size: 0.75rem; color: var(--neon-blue); margin-bottom: 5px; text-transform: uppercase; letter-spacing: 1px; }
+        input, select { background: rgba(0,0,0,0.5); border: 1px solid var(--border); padding: 12px; color: #fff; border-radius: 8px; width: 100%; box-sizing: border-box; transition: 0.3s; }
+        input:focus { border-color: var(--neon-purple); box-shadow: 0 0 10px rgba(188, 19, 254, 0.4); outline: none; }
+
+        .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+
+        /* Botones */
+        .btn { padding: 12px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; text-transform: uppercase; transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .btn-neon { background: transparent; border: 1px solid var(--neon-blue); color: var(--neon-blue); }
+        .btn-neon:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 20px var(--neon-blue); }
+
+        /* Barra de Estadísticas */
+        .stat-container { display: flex; gap: 20px; margin-bottom: 25px; flex-wrap: wrap; }
+        .stat-box { flex: 1; min-width: 200px; padding: 20px; border-radius: 15px; background: linear-gradient(145deg, #0f172a, #020617); border-bottom: 3px solid var(--neon-blue); }
+
+        .nav-item { padding: 12px 20px; display: flex; align-items: center; gap: 12px; cursor: pointer; color: #666; margin: 5px 15px; border-radius: 8px; transition: 0.3s; }
+        .nav-item:hover { color: #fff; background: rgba(255,255,255,0.05); }
+        .nav-item.active { background: rgba(0, 242, 255, 0.1); color: var(--neon-blue); border-left: 4px solid var(--neon-blue); }
+
+        .section { display: none; }
+        .section.active { display: block; animation: fadeIn 0.5s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Tablas adaptables */
+        .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; min-width: 600px; }
+        th { text-align: left; padding: 15px; color: var(--neon-blue); border-bottom: 2px solid var(--border); font-size: 0.8rem; }
+        td { padding: 12px 15px; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.85rem; }
+
+        /* Contenedor del módulo de ventas */
+        .sales-layout { display: grid; grid-template-columns: 1fr 400px; gap: 20px; }
+
+        /* Botón para abrir menú en teléfono */
+        .menu-toggle { display: none; position: fixed; top: 15px; right: 15px; z-index: 200; background: #0a0a0c; border: 1px solid var(--border); color: var(--neon-blue); padding: 10px 15px; border-radius: 8px; cursor: pointer; box-shadow: 0 0 10px rgba(0, 242, 255, 0.2); }
+
+        /* Barra de Servidores VIP Escondida */
+        #hidden-server-bar { position: fixed; bottom: 80px; left: -290px; width: 280px; background: #09090b; border: 1px solid var(--neon-purple); border-radius: 0 15px 15px 0; z-index: 5000; padding: 15px; box-sizing: border-box; transition: left 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 0 25px rgba(188, 19, 254, 0.2); }
+        #hidden-server-bar.visible { left: 0; }
+        .server-trigger { position: absolute; right: -40px; top: 50%; transform: translateY(-50%); background: #09090b; border: 1px solid var(--neon-purple); border-left: none; color: var(--neon-purple); padding: 12px 10px; border-radius: 0 8px 8px 0; cursor: pointer; }
+
+        /* Menú de Negocios e Información tipo Navegador Inferior */
+        .bottom-browser-bar { position: fixed; bottom: 0; left: 0; width: 100%; height: 60px; background: #030303; border-top: 1px solid var(--border); z-index: 4500; display: flex; align-items: center; padding: 0 15px; box-sizing: border-box; justify-content: space-between; }
+        .store-feeds { display: flex; gap: 10px; overflow-x: auto; white-space: nowrap; width: 80%; -webkit-overflow-scrolling: touch; }
+        .store-feeds::-webkit-scrollbar { display: none; }
+        .feed-btn { background: rgba(0, 242, 255, 0.05); border: 1px solid rgba(0, 242, 255, 0.2); color: #ccc; padding: 6px 15px; border-radius: 20px; font-size: 0.8rem; cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; transition: 0.2s; }
+        .feed-btn:hover, .feed-btn.active { color: var(--neon-blue); border-color: var(--neon-blue); background: rgba(0, 242, 255, 0.15); box-shadow: 0 0 10px rgba(0, 242, 255, 0.2); }
+
+        @media (max-width: 992px) {
+            .menu-toggle { display: block; }
+            .sidebar { transform: translateX(-100%); box-shadow: 5px 0 25px rgba(0,0,0,0.8); }
+            .sidebar.open { transform: translateX(0); }
+            .main-content { margin-left: 0; padding: 70px 15px 85px 15px; }
+            .sales-layout { grid-template-columns: 1fr; }
+            .grid-form { grid-template-columns: 1fr; }
+            .stat-container { flex-direction: column; gap: 15px; }
+            .stat-box { width: 100%; box-sizing: border-box; }
+            #personal > div { grid-template-columns: 1fr !important; }
+            .store-feeds { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BOTÓN DE MENÚ ADAPTABLE -->
+    <button class="menu-toggle" onclick="toggleSidebar()"><i class="fas fa-bars"></i> MENÚ</button>
+
+    <!-- LOADER -->
+    <div id="loader-screen">
+        <h1 class="neon-text" style="font-size: 2.5rem;">SISTEMA ENGINE</h1>
+        <div class="loader-bar"><div id="load-fill" class="loader-fill"></div></div>
+    </div>
+
+    <!-- BIENVENIDA QR -->
+    <div id="welcome-screen" style="display:none; position:fixed; inset:0; z-index:4000; background:#000; flex-direction:column; align-items:center; justify-content:center; padding: 20px; box-sizing: border-box;">
+        <div id="qrcode" style="background: #fff; padding: 15px; border-radius: 10px; box-shadow: 0 0 40px var(--neon-blue);"></div>
+        <h2 class="neon-text" style="margin-top:40px; text-align: center;">SISTEMA ENGINE</h2>
+        <div style="font-size: 0.75rem; margin-bottom: 15px; color: #555;" id="net-status">MODO CENTRAL</div>
+        <button class="btn btn-neon" style="margin-top:20px; width:100%; max-width:250px;" onclick="document.getElementById('login-screen').style.display='flex'">ACCEDER AL NÚCLEO</button>
+    </div>
+
+    <!-- LOGIN -->
+    <div id="login-screen" style="display:none; position:fixed; inset:0; z-index:5000; background:rgba(0,0,0,0.9); backdrop-filter:blur(20px); align-items:center; justify-content:center; padding: 15px;">
+        <div class="glass-card" style="width: 100%; max-width: 380px; text-align: center;">
+            <i class="fas fa-user-shield" style="font-size: 3rem; color: var(--neon-blue); margin-bottom: 20px;"></i>
+            <div class="input-group">
+                <label>Rol de Acceso</label>
+                <select id="log-role">
+                    <option value="admin">ADMINISTRADOR TOTAL</option>
+                    <option value="cajero">OPERADOR CAJERO</option>
+                </select>
+            </div>
+            <input type="text" id="log-user" placeholder="Usuario" style="margin-bottom:15px;">
+            <input type="password" id="log-pass" placeholder="Contraseña" style="margin-bottom:20px;">
+            <button class="btn btn-neon" style="width:100%" onclick="login()">AUTORIZAR INGRESO</button>
+        </div>
+    </div>
+
+    <!-- BARRA ESCONDIDA DE SERVIDORES (VIP STYLE) -->
+    <div id="hidden-server-bar">
+        <button class="server-trigger" onclick="document.getElementById('hidden-server-bar').classList.toggle('visible')">
+            <i class="fas fa-server"></i>
+        </button>
+        <h3 class="neon-text" style="color: var(--neon-purple); font-size: 0.9rem; margin-top: 0; letter-spacing: 1px;"><i class="fas fa-network-wired"></i> SERVIDORES VIP</h3>
+        
+        <div class="input-group">
+            <label>ID Servidor / Negocio</label>
+            <input type="text" id="srv-id" placeholder="Ej: VENEZUELA_STORE">
+        </div>
+        <div class="input-group">
+            <label>Clave del Servidor</label>
+            <input type="password" id="srv-pass" placeholder="Token de seguridad">
+        </div>
+        
+        <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+            <button class="btn btn-neon" style="flex: 1; padding: 8px; font-size: 0.7rem; border-color: var(--neon-purple); color: var(--neon-purple);" onclick="crearServidorNube(false)">CREAR VIP</button>
+            <button class="btn btn-neon" style="flex: 1; padding: 8px; font-size: 0.7rem; border-color: var(--neon-green); color: var(--neon-green);" onclick="crearServidorNube(true)">CREAR PÚB.</button>
+        </div>
+        
+        <button class="btn btn-neon" style="width: 100%; padding: 10px; font-size: 0.75rem;" onclick="conectarAServidor()">CONECTAR A RED</button>
+        
+        <div style="margin-top: 15px; border-top: 1px solid rgba(188, 19, 254, 0.2); padding-top: 10px;">
+            <small style="color: #666; font-size: 0.65rem; display: block; text-align: center;">Servidor Actual: <span id="current-srv-lbl" style="color:var(--neon-purple)">LOCAL_STORAGE</span></small>
+        </div>
+    </div>
+
+    <!-- APP PRINCIPAL -->
+    <div id="app" style="display:none;">
+        <div class="sidebar" id="sidebar-menu">
+            <div style="padding: 30px 10px; text-align: center; border-bottom: 1px solid var(--border);">
+                <img id="u-img" src="" style="width:80px; height:80px; border-radius:50%; border:2px solid var(--neon-blue); object-fit:cover; padding:3px;">
+                <h3 id="u-nom" class="neon-text" style="margin: 15px 0 5px 0; font-size: 1rem;"></h3>
+                <span id="u-role" style="font-size: 0.7rem; color: var(--neon-purple); font-weight: bold; letter-spacing: 2px;"></span>
+            </div>
+            <nav style="margin-top: 20px;">
+                <div class="nav-item active" onclick="tab('inicio', this)"><i class="fas fa-home"></i> Inicio</div>
+                <div class="nav-item" onclick="tab('dash', this)"><i class="fas fa-chart-line"></i> Estadísticas</div>
+                <div id="m-compra" class="nav-item" onclick="tab('compras', this)"><i class="fas fa-file-invoice-dollar"></i> Registro de Compras</div>
+                <div class="nav-item" onclick="tab('stock', this)"><i class="fas fa-database"></i> Inventario Global</div>
+                <div class="nav-item" onclick="tab('ventas', this)"><i class="fas fa-shopping-cart"></i> Panel de Ventas</div>
+                <div id="m-hist" class="nav-item" onclick="tab('historial', this)"><i class="fas fa-microchip"></i> Auditoría</div>
+                <div id="m-per" class="nav-item" onclick="tab('personal', this)"><i class="fas fa-users-cog"></i> Configuración</div>
+                <div class="nav-item" onclick="location.reload()" style="color:var(--neon-purple); margin-top:30px;"><i class="fas fa-power-off"></i> Desconectar</div>
+            </nav>
+        </div>
+
+        <div class="main-content">
+            <!-- PANTALLA DE INICIO PRINCIPAL -->
+            <div id="inicio" class="section active">
+                <div class="glass-card" style="text-align: center; padding: 50px 20px; border-color: var(--neon-blue);">
+                    <h1 class="neon-text" style="font-size: 2.2rem; margin-bottom: 10px;">BIENVENIDO AL SISTEMA ENGINE</h1>
+                    <p style="color: #aaa; letter-spacing: 2px; font-size: 0.8rem;">NÚCLEO DE ADMINISTRACIÓN CONTROLADO</p>
+                    <div style="width: 100px; height: 2px; background: var(--neon-blue); margin: 20px auto; box-shadow: 0 0 10px var(--neon-blue);"></div>
+                </div>
+                
+                <!-- MONITOR OPERADORES -->
+                <div class="glass-card">
+                    <h3 class="neon-text" style="font-size: 1.1rem;"><i class="fas fa-bolt"></i> Monitor de Operadores (Ventas)</h3>
+                    <div id="monitor-vendedores" style="display: flex; flex-direction: column; gap: 10px; margin-top: 15px;"></div>
+                </div>
+            </div>
+
+            <!-- DASHBOARD / ESTADÍSTICAS -->
+            <div id="dash" class="section">
+                <h2 class="neon-text">PANEL DE CONTROL</h2>
+                <div class="stat-container">
+                    <div class="stat-box">
+                        <small>CAPITAL TOTAL EN PRODUCTOS</small>
+                        <h2 id="st-total" style="color:var(--neon-blue)">$0,00</h2>
+                    </div>
+                    <div class="stat-box">
+                        <small>VENTAS DEL DÍA</small>
+                        <h2 id="st-ventas" style="color:var(--neon-green)">$0,00</h2>
+                    </div>
+                    <div class="stat-box">
+                        <small>INVERSIÓN EN COMPRAS</small>
+                        <h2 id="st-compras" style="color:var(--neon-purple)">$0,00</h2>
+                    </div>
+                </div>
+                <div class="glass-card" style="height: 300px; display: flex; align-items: center; justify-content: center;">
+                    <p style="color:#444;">[ Gráfico de rendimiento próximamente ]</p>
+                </div>
+            </div>
+
+            <!-- COMPRAS -->
+            <div id="compras" class="section">
+                <h2 class="neon-text">REGISTRO DE MERCANCÍA (COMPRA)</h2>
+                <div class="glass-card">
+                    <div class="grid-form">
+                        <div class="input-group"><label>ID de Producto</label><input type="text" id="c-id" placeholder="CÓDIGO ÚNICO"></div>
+                        <div class="input-group"><label>Nombre</label><input type="text" id="c-nom" placeholder="Ej: Aceite Motor"></div>
+                        <div class="input-group"><label>Empresa Proveedora</label><input type="text" id="c-prov" placeholder="Nombre Proveedor"></div>
+                        <div class="input-group"><label>Marca</label><input type="text" id="c-marca" placeholder="Marca del producto"></div>
+                        <div class="input-group">
+                            <label>Grado de Rotación</label>
+                            <select id="c-grado">
+                                <option value="ALTA">Grado A (Alta Demanda)</option>
+                                <option value="MEDIA">Grado B (Normal)</option>
+                                <option value="BAJA">Grado C (Baja)</option>
+                            </select>
+                        </div>
+                        <div class="input-group"><label>Ubicación Almacén</label><input type="text" id="c-ubi" placeholder="Pasillo/Estante"></div>
+                        <div class="input-group"><label>Cantidad (Bultos)</label><input type="number" id="c-cant"></div>
+                        <div class="input-group"><label>Costo Factura ($)</label><input type="number" id="c-costo"></div>
+                        <div class="input-group"><label>Precio Venta Unidad ($)</label><input type="number" id="c-pu"></div>
+                        <div class="input-group"><label>Precio Venta Bulto ($)</label><input type="number" id="c-pb"></div>
+                        <div class="input-group"><label>Precio Venta Paleta ($)</label><input type="number" id="c-pp"></div>
+                        <div class="input-group"><label>URL Imagen</label><input type="text" id="c-img" placeholder="http://..."></div>
+                    </div>
+                    <button class="btn btn-neon" style="width:100%; margin-top:20px;" onclick="registrarCompra()">EJECUTAR REGISTRO DE COMPRA</button>
+                </div>
+            </div>
+
+            <!-- INVENTARIO -->
+            <div id="stock" class="section">
+                <h2 class="neon-text">ALMACÉN DIGITAL</h2>
+                <div class="glass-card">
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>IMG</th><th>CÓDIGO</th><th>PRODUCTO</th><th>GRADO</th><th>PROVEEDOR</th><th>STOCK</th><th>VALOR INDIVIDUAL</th><th>ACCIÓN</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-stock"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VENTAS -->
+            <div id="ventas" class="section">
+                <div class="sales-layout">
+                    <div class="glass-card">
+                        <h3 class="neon-text">FACTURACIÓN</h3>
+                        <input type="text" id="v-cliente" placeholder="RIF / Nombre Cliente" style="margin-bottom:15px;">
+                        <div class="grid-form">
+                            <select id="v-prod"></select>
+                            <input type="number" id="v-cant" placeholder="Cant.">
+                            <select id="v-tipo">
+                                <option value="unidad">DETAL (UND)</option>
+                                <option value="bulto">MAYOR (BULT)</option>
+                                <option value="paleta">G. MAYOR (PAL)</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-neon" style="width:100%; margin-top:20px;" onclick="addCarrito()">AGREGAR A LA COLA</button>
+                    </div>
+                    <div class="glass-card" style="border-color: var(--neon-purple);">
+                        <h4 class="neon-text">TOTAL A COBRAR</h4>
+                        <div id="car-items" style="min-height: 250px;"></div>
+                        <h2 id="total-v" class="neon-text" style="text-align:right; color: var(--neon-green);">$0,00</h2>
+                        <button class="btn btn-neon" style="width:100%; border-color: var(--neon-green); color: var(--neon-green);" onclick="procesarVenta()">FINALIZAR VENTA</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HISTORIAL -->
+            <div id="historial" class="section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                    <h2 class="neon-text" style="margin: 0;">REGISTROS DEL SISTEMA</h2>
+                    <button class="btn btn-neon" style="padding: 8px 15px; font-size: 0.8rem; border-color: var(--neon-purple); color: var(--neon-purple);" onclick="limpiarHistorial()">LIMPIAR HISTORIAL</button>
+                </div>
+                <div class="glass-card">
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr><th>FECHA</th><th>OPERACIÓN</th><th>DETALLE DEL MOVIMIENTO</th><th>USUARIO</th><th>MONTO</th></tr>
+                            </thead>
+                            <tbody id="tabla-hist"></tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--border); text-align: right;">
+                        <span style="color: var(--neon-blue); font-weight: bold; letter-spacing: 1px;">TOTAL ACUMULADO REGISTRADO: </span>
+                        <span id="hist-total-monto" class="neon-text" style="color: var(--neon-green); font-size: 1.2rem; margin-left: 10px;">$0,00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONFIGURACIÓN -->
+            <div id="personal" class="section">
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+                    <div class="glass-card">
+                        <h3 class="neon-text">MI PERFIL</h3>
+                        <input type="password" id="new-pass" placeholder="Nueva Contraseña">
+                        <button class="btn btn-neon" style="width:100%; margin-top:10px;" onclick="cambiarClave()">ACTUALIZAR CLAVE</button>
+                    </div>
+                    <div id="admin-per" class="glass-card">
+                        <h3 class="neon-text">NUEVO OPERADOR</h3>
+                        <input type="text" id="p-nom" placeholder="Nombre" style="margin-bottom:10px;">
+                        <input type="text" id="p-user" placeholder="Usuario" style="margin-bottom:10px;">
+                        <input type="password" id="p-pass" placeholder="Clave" style="margin-bottom:10px;">
+                        <input type="text" id="p-img" placeholder="URL Imagen del Trabajador" style="margin-bottom:10px;">
+                        <select id="p-role" style="margin-bottom:10px;"><option value="cajero">CAJERO</option><option value="admin">ADMIN</option></select>
+                        <button class="btn btn-neon" style="width:100%; margin-top:10px;" onclick="crearUser()">GUARDAR PERSONAL</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MENÚ INFERIOR FEEDS -->
+    <div class="bottom-browser-bar">
+        <span style="font-size: 0.65rem; color: var(--neon-blue); font-family: 'Orbitron', sans-serif; font-weight: bold;"><i class="fas fa-search-dollar"></i> ENGINE<br>FEEDS</span>
+        <div class="store-feeds" id="market-feeds-container">
+            <button class="feed-btn active" onclick="seleccionarFeedPublico('LOCAL', this)"><i class="fas fa-store-alt"></i> Mi Almacén</button>
+        </div>
+    </div>
+
+    <script>
+        const BACKEND_URL = "http://192.168.0.107:5000"; 
+        
+        let connected_server_id = null;
+        let connected_server_pass = null;
+
+        let db = JSON.parse(localStorage.getItem('engine_neon_v4')) || {
+            users: [{id: "admin", nombre: "SISTEMA CENTRAL", pass: "33418860", role: "admin", img: "https://cdn-icons-png.flaticon.com/512/6024/6024190.png"}],
+            prods: [], 
+            historial: []
+        };
+        let car = []; 
+        let session = null;
+
+        function formatMoney(amount) {
+            return amount.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function save() {
+            localStorage.setItem('engine_neon_v4', JSON.stringify(db));
+        }
+
+        function toggleSidebar() {
+            document.getElementById('sidebar-menu').classList.toggle('open');
+        }
+
+        function tab(sectionId, element) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            if(element) element.classList.add('active');
+            if(window.innerWidth <= 992) toggleSidebar();
+        }
+
+        window.onload = () => {
+            // Inicializar QR de vinculación remota
+            new QRCode(document.getElementById("qrcode"), { 
+                text: "https://alexismango511-ctrl.github.io/sirius/", 
+                width: 150, height: 150, 
+                colorDark : "#00f2ff", colorLight : "#ffffff" 
+            });
+
+            // Animación controlada de la barra de carga
+            let p = 0;
+            let int = setInterval(() => {
+                p += 2; 
+                document.getElementById('load-fill').style.width = p + "%";
+                if(p >= 100) { 
+                    clearInterval(int); 
+                    document.getElementById('loader-screen').style.display='none'; 
+                    document.getElementById('welcome-screen').style.display='flex'; 
+                }
+            }, 20);
+
+            cargarFeedsPublicos();
+            configurarComandoSecreto();
+        };
+
+        // Inyección de credenciales mediante combinación de teclas (S + E)
+        function configurarComandoSecreto() {
+            let keysPressed = {};
+            document.addEventListener('keydown', (e) => {
+                keysPressed[e.key.toLowerCase()] = true;
+                if (keysPressed['s'] && keysPressed['e']) {
+                    if(session) {
+                        document.getElementById('m-per').style.display = 'flex';
+                        document.getElementById('admin-per').style.display = 'block';
+                        tab('personal', document.getElementById('m-per'));
+                        alert("CÓDIGO SECRETO CORRIDO: NÚCLEO CONFIG OPERATIVO");
+                    } else {
+                        alert("INICIA SESIÓN PRIMERO PARA INYECTAR EL COMANDO");
+                    }
+                    keysPressed = {};
+                }
+            });
+            document.addEventListener('keyup', (e) => {
+                keysPressed[e.key.toLowerCase()] = false;
+            });
+        }
+
+        // Acceso al Núcleo y Sesiones
+        function login() {
+            const user = document.getElementById('log-user').value.trim();
+            const pass = document.getElementById('log-pass').value.trim();
+            const role = document.getElementById('log-role').value;
+
+            let found = db.users.find(u => u.id === user && u.pass === pass && u.role === role);
+            if(found) {
+                session = found;
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('welcome-screen').style.display = 'none';
+                document.getElementById('app').style.display = 'block';
+                
+                document.getElementById('u-img').src = session.img;
+                document.getElementById('u-nom').innerText = session.nombre;
+                document.getElementById('u-role').innerText = session.role.toUpperCase();
+
+                // CORREGIDO: Solucionado el doble .style que rompía el login
+                if(session.role === 'cajero') {
+                    document.getElementById('m-compra').style.display = 'none';
+                    document.getElementById('m-hist').style.display = 'none';
+                    document.getElementById('m-per').style.display = 'none';
+                } else {
+                    document.getElementById('m-compra').style.display = 'flex';
+                    document.getElementById('m-hist').style.display = 'flex';
+                    document.getElementById('m-per').style.display = 'flex';
+                }
+                render();
+            } else {
+                alert("CREDENCIALES INVÁLIDAS");
+            }
+        }
+
+        // Operaciones de Nube / Sincronización
+        async function crearServidorNube(isPublic) {
+            const id = document.getElementById('srv-id').value.trim();
+            const password = document.getElementById('srv-pass').value.trim();
+            if(!id || !password) return alert("LLENA LOS DATOS DEL SERVIDOR");
+
+            try {
+                let response = await fetch(`${BACKEND_URL}/api/create_server`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ server_id: id, server_pass: password, owner: session ? session.id : 'admin', is_public: isPublic, biz_name: id })
+                });
+                let result = await response.json();
+                if(result.success) {
+                    alert(result.message);
+                    cargarFeedsPublicos();
+                } else {
+                    alert("ERROR: " + result.error);
+                }
+            } catch(e) {
+                alert("SIN Wi-Fi: No se pudo crear el servidor en la nube. Trabajando en memoria interna.");
+            }
+        }
+
+        async function conectarAServidor() {
+            const id = document.getElementById('srv-id').value.trim();
+            const password = document.getElementById('srv-pass').value.trim();
+            if(!id || !password) return alert("INGRESA ID Y CLAVE");
+
+            try {
+                let response = await fetch(`${BACKEND_URL}/api/sync`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ server_id: id, server_pass: password, db_data: db })
+                });
+                let result = await response.json();
+                if(result.success) {
+                    connected_server_id = id;
+                    connected_server_pass = password;
+                    db = result.server_data;
+                    document.getElementById('current-srv-lbl').innerText = id;
+                    document.getElementById('current-srv-lbl').style.color = 'var(--neon-green)';
+                    save();
+                    render();
+                    alert("CONECTADO AL SERVIDOR VIRTUAL: " + id);
+                } else {
+                    alert("ERROR DE AUTENTICACIÓN: " + result.error);
+                }
+            } catch(e) {
+                alert("FALLA DE RED: Manteniendo base de datos de forma offline");
+            }
+        }
+
+        async function cargarFeedsPublicos() {
+            try {
+                let response = await fetch(`${BACKEND_URL}/api/public_stores`);
+                let stores = await response.json();
+                let container = document.getElementById('market-feeds-container');
+                container.innerHTML = `<button class="feed-btn active" onclick="seleccionarFeedPublico('LOCAL', this)"><i class="fas fa-store-alt"></i> Mi Almacén</button>`;
+                stores.forEach(s => {
+                    container.innerHTML += `<button class="feed-btn" onclick="seleccionarFeedPublico('${s.id}', this)"><i class="fas fa-shopping-bag"></i> ${s.name}</button>`;
+                });
+            } catch(e) {
+                console.log("Servidor backend offline. Feeds de comercios públicos no disponibles.");
+            }
+        }
+
+        // CORREGIDO: Ahora consulta de forma segura al endpoint de sólo lectura sin contraseña
+        async function seleccionarFeedPublico(storeId, element) {
+            document.querySelectorAll('.feed-btn').forEach(b => b.classList.remove('active'));
+            if(element) element.classList.add('active');
+            
+            if(storeId === 'LOCAL') {
+                db = JSON.parse(localStorage.getItem('engine_neon_v4')) || db;
+                render();
+                return;
+            }
+
+            try {
+                let response = await fetch(`${BACKEND_URL}/api/get_store/${storeId}`);
+                let result = await response.json();
+                
+                if(result.success && result.prods) {
+                    let stockTbody = document.getElementById('tabla-stock');
+                    if(result.prods.length === 0) {
+                        stockTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#666;">Servidor público sin mercancía cargada</td></tr>`;
+                        return;
+                    }
+                    
+                    stockTbody.innerHTML = result.prods.map(p => `
+                        <tr>
+                            <td><img src="${p.img || 'https://via.placeholder.com/35'}" style="width:35px; border-radius:5px;"></td>
+                            <td>${p.id}</td>
+                            <td><b>${p.n}</b> <small style="color:var(--neon-blue)">[${storeId}]</small></td>
+                            <td>${p.g || 'N/A'}</td>
+                            <td>${p.prov || 'EXTERNO'}</td>
+                            <td style="color:var(--neon-blue)">${p.s} und</td>
+                            <td>$${formatMoney(p.pu || 0)}</td>
+                            <td><span style="color:#ff0055; font-size:0.7rem; font-weight:bold; letter-spacing:1px;">LOCKED (FEED)</span></td>
+                        </tr>`).join('');
+                } else {
+                    document.getElementById('tabla-stock').innerHTML = `<tr><td colspan="8" style="text-align:center; color:#ff0055;">No se pudieron extraer datos remotos</td></tr>`;
+                }
+            } catch(e) {
+                alert("Error al mapear la red externa.");
+            }
+        }
+
+        // Renderizado e Interfaces CRUD del Negocio
+        function render() {
+            let stockTbody = document.getElementById('tabla-stock');
+            if(db.prods.length === 0) {
+                stockTbody.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#555;">NÚCLEO SIN MERCANCÍA</td></tr>`;
+            } else {
+                stockTbody.innerHTML = db.prods.map(p => `
+                    <tr>
+                        <td><img src="${p.img || 'https://via.placeholder.com/35'}" style="width:35px; border-radius:5px;"></td>
+                        <td>${p.id}</td><td><b>${p.n}</b></td><td>${p.g}</td><td>${p.prov}</td>
+                        <td style="color:var(--neon-blue)">${p.s} und</td><td>$${formatMoney(p.pu)}</td>
+                        <td><button class="btn btn-neon" style="padding:4px 10px; font-size:0.7rem;" onclick="eliminarProducto('${p.id}')"><i class="fas fa-trash-alt"></i></button></td>
+                    </tr>`).join('');
+            }
+
+            // CORREGIDO: Evita inyecciones vacías si el stock local queda en cero
+            let vProdSelect = document.getElementById('v-prod');
+            if(db.prods.length === 0) {
+                vProdSelect.innerHTML = '<option value="">-- NO HAY PRODUCTOS --</option>';
+            } else {
+                vProdSelect.innerHTML = db.prods.filter(p => p.s > 0).map(p => `<option value="${p.id}">${p.n} (Stock: ${p.s})</option>`).join('');
+            }
+            
+            actualizarMétricas();
+        }
+
+        function registrarCompra() {
+            const id = document.getElementById('c-id').value.trim();
+            const n = document.getElementById('c-nom').value.trim();
+            const prov = document.getElementById('c-prov').value.trim();
+            const g = document.getElementById('c-grado').value;
+            const s = parseInt(document.getElementById('c-cant').value) || 0;
+            const pu = parseFloat(document.getElementById('c-pu').value) || 0;
+            const img = document.getElementById('c-img').value.trim();
+
+            if(!id || !n || s <= 0 || pu <= 0) return alert("DATOS OPERATIVOS INCOMPLETOS");
+
+            let exist = db.prods.find(p => p.id === id);
+            if(exist) {
+                exist.s += s;
+            } else {
+                db.prods.push({ id, n, prov, g, s, pu, img });
+            }
+
+            db.historial.push({
+                f: new Date().toLocaleString(),
+                op: "COMPRA",
+                det: `Ingreso de ${s} unidades del producto: ${n}`,
+                u: session ? session.id : "SISTEMA",
+                m: s * pu
+            });
+
+            save();
+            render();
+            alert("REGISTRO ASIGNADO AL ALMACÉN");
+            
+            ['c-id', 'c-nom', 'c-prov', 'c-cant', 'c-pu', 'c-img'].forEach(id => document.getElementById(id).value = '');
+        }
+
+        function eliminarProducto(id) {
+            if(confirm("¿DESVINCULAR PRODUCTO DEL NÚCLEO?")) {
+                db.prods = db.prods.filter(p => p.id !== id);
+                save();
+                render();
+            }
+        }
+
+        // RESTAURADO: Lógica de recolección de ventas usando las propiedades cortas (n, s, pu)
+        function addCarrito() {
+            const prodId = document.getElementById('v-prod').value;
+            const cant = parseInt(document.getElementById('v-cant').value) || 0;
+
+            if(!prodId || cant <= 0) return alert("SELECCIONA UN PRODUCTO Y CANTIDAD VALIDA");
+
+            let prod = db.prods.find(p => p.id === prodId);
+            if(!prod) return alert("PRODUCTO NO LOCALIZADO");
+            if(prod.s < cant) return alert(`STOCK INSUFICIENTE. DISPONIBLE: ${prod.s}`);
+
+            let subtotal = prod.pu * cant;
+            car.push({ id: prod.id, n: prod.n, cant, pu: prod.pu, subtotal });
+            
+            document.getElementById('v-cant').value = '';
+            renderCarrito();
+        }
+
+        function renderCarrito() {
+            let container = document.getElementById('car-items');
+            if(!container) return;
+            container.innerHTML = '';
+            let total = 0;
+
+            car.forEach((item, index) => {
+                total += item.subtotal;
+                container.innerHTML += `
+                    <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(255,255,255,0.02); padding:8px; border-radius:5px; margin-bottom:5px; font-size:0.8rem;">
+                        <span>${item.n} (x${item.cant})</span>
+                        <div>
+                            <span style="color:var(--neon-green); margin-right:10px;">$${formatMoney(item.subtotal)}</span>
+                            <button onclick="car.splice(${index},1); renderCarrito();" style="background:transparent; border:none; color:var(--neon-purple); cursor:pointer;"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>`;
+            });
+            let totalVElement = document.getElementById('total-v');
+            if(totalVElement) totalVElement.innerText = `$${formatMoney(total)}`;
+        }
+
+        function procesarVenta() {
+            if(car.length === 0) return alert("LA COLA DE VENTAS ESTÁ VACÍA");
+            const cliente = document.getElementById('v-cliente').value.trim() || "CONSUMIDOR FINAL";
+            let totalVenta = 0;
+
+            for(let item of car) {
+                let realProd = db.prods.find(p => p.id === item.id);
+                if(realProd) {
+                    realProd.s -= item.cant;
+                    totalVenta += item.subtotal;
+                }
+            }
+
+            db.historial.push({
+                f: new Date().toLocaleString(),
+                op: "VENTA",
+                det: `Factura a: ${cliente}. Items: ${car.length}`,
+                u: session ? session.id : "SISTEMA",
+                m: totalVenta
+            });
+
+            car = [];
+            document.getElementById('v-cliente').value = '';
+            renderCarrito();
+            save();
+            render();
+            alert("VENTA PROCESADA CORRECTAMENTE");
+        }
+
+        function actualizarMétricas() {
+            let totalCapital = db.prods.reduce((acc, p) => acc + (p.s * p.pu), 0);
+            document.getElementById('st-total').innerText = "$" + formatMoney(totalCapital);
+            
+            let totalHist = db.historial.reduce((acc, h) => acc + h.m, 0);
+            document.getElementById('hist-total-monto').innerText = "$" + formatMoney(totalHist);
+
+            // Cargar historial en tabla
+            let histTbody = document.getElementById('tabla-hist');
+            histTbody.innerHTML = db.historial.map(h => `
+                <tr>
+                    <td>${h.f}</td>
+                    <td style="color:${h.op==='VENTA'?'var(--neon-green)':'var(--neon-blue)'}">${h.op}</td>
+                    <td>${h.det}</td><td>${h.u}</td><td>$${formatMoney(h.m)}</td>
+                </tr>`).join('');
+        }
+
+        function limpiarHistorial() {
+            if(confirm("¿VACIAR AUDITORÍA DEL SISTEMA?")) {
+                db.historial = [];
+                save();
+                render();
+            }
+        }
+    </script>
+</body>
+</html>
